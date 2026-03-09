@@ -1,0 +1,135 @@
+# VideoIntel Core - Main extraction engine
+# CUDA 12.8 + Python 3.12 + all ML models
+
+FROM nvidia/cuda:12.8.0-devel-ubuntu22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV PYTHONUNBUFFERED=1
+ENV PIP_NO_CACHE_DIR=1
+
+# System deps
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    software-properties-common \
+    ffmpeg \
+    libsndfile1 \
+    libgl1-mesa-glx \
+    libglib2.0-0 \
+    git \
+    curl \
+    wget \
+    && add-apt-repository ppa:deadsnakes/ppa \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends \
+    python3.12 \
+    python3.12-dev \
+    python3.12-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+# Set Python 3.12 as default
+RUN update-alternatives --install /usr/bin/python3 python3 /usr/bin/python3.12 1 \
+    && update-alternatives --install /usr/bin/python python /usr/bin/python3.12 1 \
+    && curl -sS https://bootstrap.pypa.io/get-pip.py | python3.12
+
+# yt-dlp for URL downloads
+RUN pip install yt-dlp
+
+# Install PyTorch with CUDA support (from PyPI - includes nvidia CUDA pip packages).
+# We install the latest torch so no downstream package can upgrade it.
+RUN pip install torch torchaudio
+
+# Core Python deps (rarely change)
+RUN pip install \
+    pydantic>=2.0 \
+    pyyaml>=6.0 \
+    click>=8.0 \
+    rich>=13.0 \
+    numpy>=1.26 \
+    scipy>=1.12 \
+    tqdm>=4.66 \
+    jinja2>=3.1 \
+    opencv-python-headless>=4.9 \
+    httpx>=0.27 \
+    openai>=1.50
+
+# Audio models
+RUN pip install \
+    whisperx>=3.3 \
+    opensmile>=2.5 \
+    funasr>=1.1 \
+    demucs>=4.0
+
+# Visual models
+RUN pip install \
+    insightface>=0.7 \
+    onnxruntime-gpu>=1.17 \
+    ultralytics>=8.3 \
+    boxmot>=11.0 \
+    "scenedetect[opencv]>=0.6"
+
+# PaddleOCR
+RUN pip install \
+    paddlepaddle-gpu>=2.6 \
+    paddleocr>=2.8
+
+# NLP
+RUN pip install \
+    gliner>=0.2 \
+    bertopic>=0.16
+
+# === VERSION ALIGNMENT STEP ===
+# 1. Install pyannote-audio 4.0+ (this may downgrade torch - that's OK)
+# 2. Then force-reinstall the full torch stack to latest (all ABI-matched)
+# pyannote only needs torch>=2.8, so latest (2.10) satisfies it.
+# This MUST be the last pip install that touches torch/torchaudio/torchvision.
+RUN pip install "pyannote.audio>=4.0" "numpy<2.4,>=2.0" \
+    && pip install torch torchaudio torchvision
+
+WORKDIR /app
+
+# Copy project files
+COPY pyproject.toml .
+COPY src/ src/
+COPY configs/ configs/
+COPY dashboard/ dashboard/
+
+# Install VideoIntel itself (--no-deps to prevent resolver issues)
+RUN pip install --no-deps -e .
+
+# Patch speechbrain for torchaudio 2.10+ compat:
+# torchaudio.list_audio_backends() was removed in 2.10.
+RUN python -c "\
+import pathlib; \
+p = pathlib.Path('/usr/local/lib/python3.12/dist-packages/speechbrain/utils/torch_audio_backend.py'); \
+src = p.read_text(); \
+src = src.replace( \
+    'available_backends = torchaudio.list_audio_backends()', \
+    'available_backends = torchaudio.list_audio_backends() if hasattr(torchaudio, \"list_audio_backends\") else []' \
+); \
+p.write_text(src); \
+print('Patched speechbrain torch_audio_backend.py')"
+
+# Patch whisperx for pyannote-audio 4.0 compat:
+# pyannote 4.0 renamed use_auth_token → token in its public API.
+# We must patch calls INTO pyannote (Model.from_pretrained, super().__init__)
+# but NOT whisperx's own load_vad_model() which still uses use_auth_token.
+RUN python -c "\
+import pathlib; \
+p = pathlib.Path('/usr/local/lib/python3.12/dist-packages/whisperx/vads/pyannote.py'); \
+src = p.read_text(); \
+src = src.replace('use_auth_token=use_auth_token', 'token=use_auth_token'); \
+src = src.replace('load_vad_model(device, token=use_auth_token', 'load_vad_model(device, use_auth_token=use_auth_token'); \
+p.write_text(src); \
+print('Patched whisperx pyannote VAD for pyannote-audio 4.0')"
+
+# Patch pyannote.audio io.py for torchcodec/torch version mismatch:
+# pyannote 4.0 needs torchcodec>=0.7 (torch 2.10+) but we have torch 2.8.
+# This adds torchaudio-based fallback stubs for AudioDecoder.
+COPY docker/patch_pyannote_io.py /tmp/patch_pyannote_io.py
+RUN python /tmp/patch_pyannote_io.py && rm /tmp/patch_pyannote_io.py
+
+# Create dirs that will be mounted
+RUN mkdir -p /app/output /app/videos
+
+# Default: show help
+ENTRYPOINT ["videointel"]
+CMD ["--help"]

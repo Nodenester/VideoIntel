@@ -1,0 +1,51 @@
+__pycache__/
+*.py[cod]
+*.pyc
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+venv/
+
+# Output
+output/
+dashboard/data/
+
+# Media files
+*.mp4
+*.mkv
+*.webm
+*.avi
+*.wav
+*.mov
+*.flv
+*.wmv
+*.m4v
+
+# Downloaded videos
+videos/
+
+# Environment
+.env
+.env.local
+
+# Models (large files)
+models/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker
+docker/tmp/
+
+# Build artifacts
+build.log
+.pytest_cache/

@@ -1,0 +1,18 @@
+# VideoIntel batch file — one URL or file path per line
+# Lines starting with # are ignored
+#
+# Usage: vi batch urls-example.txt
+
+# YouTube videos
+# https://www.youtube.com/watch?v=dQw4w9WgXcQ
+# https://youtu.be/jNQXAC9IVRw
+
+# Local files
+# E:\Videos\meeting.mp4
+# E:\Videos\interview.mkv
+
+# Twitch clips
+# https://clips.twitch.tv/example
+
+# Twitter/X videos
+# https://twitter.com/user/status/1234567890

@@ -1,0 +1,61 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "videointel"
+version = "0.1.0"
+description = "Full video intelligence extraction – speech, faces, emotions, scenes, and more"
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.0",
+    "pyyaml>=6.0",
+    "click>=8.0",
+    "rich>=13.0",
+    "numpy>=1.26",
+    "scipy>=1.12",
+    "tqdm>=4.66",
+    # Audio
+    "whisperx>=3.3",
+    "pyannote.audio>=3.3",
+    "demucs>=4.0",
+    "funasr>=1.1",
+    "opensmile>=2.5",
+    # Video
+    "opencv-python-headless>=4.9",
+    "insightface>=0.7",
+    "onnxruntime-gpu>=1.17",
+    "ultralytics>=8.3",
+    "paddleocr>=2.8",
+    "paddlepaddle-gpu>=2.6",
+    "scenedetect[opencv]>=0.6",
+    # NLP
+    "gliner>=0.2",
+    "bertopic>=0.16",
+    # Tracking
+    "boxmot>=11.0",
+    # Providers
+    "openai>=1.50",
+    "httpx>=0.27",
+    # Dashboard
+    "jinja2>=3.1",
+    # Download
+    "yt-dlp>=2024.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.5",
+]
+
+[project.scripts]
+videointel = "videointel.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/videointel"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

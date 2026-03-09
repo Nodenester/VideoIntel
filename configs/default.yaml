@@ -1,0 +1,147 @@
+pipeline:
+  output_dir: output
+  fps_sample: 2.0
+  max_frames: 0
+  audio_sample_rate: 16000
+  batch_size: 16
+  num_workers: 4
+
+extractors:
+  # Phase 1: Foundation
+  transcription:
+    enabled: true
+    device: "cuda:1"
+    vram_gb: 3.2
+    params:
+      compute_type: float16
+      batch_size: 16
+
+  diarization:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 1.5
+    params:
+      min_speakers: null
+      max_speakers: null
+
+  # Phase 2: Full Audio
+  source_separation:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 0.5
+    params:
+      model: htdemucs
+
+  speech_emotion:
+    enabled: true
+    device: "cuda:1"
+    vram_gb: 1.2
+    params:
+      model: iic/emotion2vec_plus_large
+
+  prosody:
+    enabled: true
+    device: cpu
+    params:
+      feature_set: eGeMAPSv02
+
+  turn_taking:
+    enabled: true
+    device: cpu
+
+  speaking_pace:
+    enabled: true
+    device: cpu
+
+  response_latency:
+    enabled: true
+    device: cpu
+
+  # Phase 3: Visual Pipeline
+  face_detection:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 0.2
+    params:
+      model: buffalo_l
+      det_size: [640, 640]
+
+  face_tracking:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 0.2
+    params:
+      tracker: boosttrack
+
+  face_identity:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 0.3
+    params:
+      model: buffalo_l
+
+  face_au:
+    enabled: false  # needs OpenFace sidecar — enable after building Dockerfile.openface
+    device: cpu
+    params:
+      openface_url: "http://openface:5001"
+
+  face_emotion:
+    enabled: true
+    device: "cuda:1"
+    vram_gb: 1.8
+    params:
+      model: LAION-AI/Empathic-Insight-Face-Large
+
+  gaze:
+    enabled: false  # needs OpenFace sidecar — enable after building Dockerfile.openface
+    device: cpu
+    params:
+      openface_url: "http://openface:5001"
+
+  body_pose:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 0.8
+    params:
+      model: yolo11x-pose
+
+  scene_boundaries:
+    enabled: true
+    device: cpu
+    params:
+      threshold: 27.0
+      min_scene_len: 15
+
+  ocr:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 0.6
+    params:
+      lang: auto
+
+  # Phase 4: NLP + Multimodal
+  ner:
+    enabled: true
+    device: cpu
+    params:
+      model: urchade/gliner_multi-v2.1
+      labels:
+        - person
+        - organization
+        - location
+        - product
+        - event
+
+  topics:
+    enabled: true
+    device: cpu
+    params:
+      min_topic_size: 3
+
+  scene_understanding:
+    enabled: true
+    device: "cuda:1"
+    vram_gb: 1.6
+    params:
+      siglip_model: google/siglip2-so400m-patch14-384

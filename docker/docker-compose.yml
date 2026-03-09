@@ -1,0 +1,82 @@
+# VideoIntel Docker Compose
+#
+# Usage:
+#   docker compose up -d dashboard openface    # start services
+#   docker compose run --rm core extract /videos/meeting.mp4
+#   docker compose run --rm core extract --url "https://youtube.com/watch?v=..."
+#   docker compose run --rm core batch /videos/
+#
+# Or use the vi.bat wrapper (see project root)
+
+services:
+  # ─── Main extraction engine (run per-job) ───
+  core:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.core
+    container_name: videointel-core
+    env_file:
+      - ../.env
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    volumes:
+      # Your videos go here — mount any folder you want
+      - ${VIDEOS_DIR:-../videos}:/videos
+      # Results come out here
+      - ../output:/app/output
+      # Config (edit on host, reflected in container)
+      - ../configs:/app/configs
+      # Dashboard HTML (for generating dashboard data)
+      - ../dashboard:/app/dashboard
+      # Shared workspace for OpenFace sidecar
+      - work_data:/app/work
+      # Model cache (persist between runs so models don't re-download)
+      - model_cache:/root/.cache
+    # Uncomment when OpenFace sidecar is built:
+    # depends_on:
+    #   openface:
+    #     condition: service_healthy
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    # Not a long-running service — used with `docker compose run`
+    profiles:
+      - tools
+
+  # ─── OpenFace sidecar (always running) ───
+  openface:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.openface
+    container_name: videointel-openface
+    restart: unless-stopped
+    volumes:
+      - work_data:/app/work
+    ports:
+      - "5001:5001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # ─── Dashboard (always running) ───
+  dashboard:
+    image: nginx:alpine
+    container_name: videointel-dashboard
+    restart: unless-stopped
+    volumes:
+      - ../dashboard:/usr/share/nginx/html:ro
+      - ../output:/usr/share/nginx/html/data:ro
+    ports:
+      - "8080:80"
+
+volumes:
+  work_data:
+  model_cache:

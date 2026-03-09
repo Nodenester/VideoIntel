@@ -1,0 +1,54 @@
+# Quick preset – only transcription + diarization
+# Useful for testing or when you only need the transcript
+
+pipeline:
+  fps_sample: 1.0
+  batch_size: 8
+
+extractors:
+  transcription:
+    enabled: true
+    device: "cuda:1"
+    vram_gb: 3.2
+  diarization:
+    enabled: true
+    device: "cuda:0"
+    vram_gb: 1.5
+
+  # Disable everything else
+  source_separation:
+    enabled: false
+  speech_emotion:
+    enabled: false
+  prosody:
+    enabled: false
+  turn_taking:
+    enabled: false
+  speaking_pace:
+    enabled: false
+  response_latency:
+    enabled: false
+  face_detection:
+    enabled: false
+  face_tracking:
+    enabled: false
+  face_identity:
+    enabled: false
+  face_au:
+    enabled: false
+  face_emotion:
+    enabled: false
+  gaze:
+    enabled: false
+  body_pose:
+    enabled: false
+  scene_boundaries:
+    enabled: false
+  ocr:
+    enabled: false
+  ner:
+    enabled: false
+  topics:
+    enabled: false
+  scene_understanding:
+    enabled: false

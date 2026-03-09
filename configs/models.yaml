@@ -1,0 +1,28 @@
+# GPU device assignments and VRAM budgets
+# cuda:0 = RTX 5060 Ti (16GB), cuda:1 = RTX 4060 (8GB)
+
+gpus:
+  - device: "cuda:0"
+    total_vram_gb: 16.0
+    reserved_gb: 1.0
+  - device: "cuda:1"
+    total_vram_gb: 8.0
+    reserved_gb: 1.0
+
+# VRAM allocation summary:
+# cuda:0 (RTX 5060 Ti 16GB):
+#   - WhisperX:       3.2 GB (Phase B, unloaded after)
+#   - speech_emotion:  1.2 GB (Phase C)
+#   - face_emotion:    1.8 GB (Phase D, loaded after Whisper unloaded)
+#   - scene_vlm:       1.6 GB (Phase H)
+#   Peak: ~4.4 GB (well within 15GB available)
+#
+# cuda:1 (RTX 4060 8GB):
+#   - diarization:     1.5 GB (Phase B)
+#   - source_sep:      0.5 GB (Phase C)
+#   - face_det:        0.2 GB (Phase D)
+#   - face_track:      0.2 GB (Phase D)
+#   - face_identity:   0.3 GB (Phase D)
+#   - body_pose:       0.8 GB (Phase D)
+#   - ocr:             0.6 GB (Phase D)
+#   Peak: ~4.1 GB (well within 7GB available)
